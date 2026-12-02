@@ -60,6 +60,9 @@ async function main() {
     date: new Date().toISOString(), voided: false
   }));
   assert.equal((await cloud.read()).battles.length, 1);
+  await cloud.write(tx => tx.objectStore('tournaments').add({id:'cup',name:'Cup',createdAt:new Date().toISOString(),participants:state.fighters,matches:[],pending:['a','b']}));
+  assert.equal((await cloud.read()).tournaments[0].pending.length,2);
+  assert.equal((await cloud.read()).battles.length,1);
   await cloud.signOut();
   await assert.rejects(cloud.write(() => {}), /Open your cloud archive/);
   currentUser = { id: 'account-b', email: 'b@example.com' };

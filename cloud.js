@@ -7,7 +7,7 @@
   let client;
   let user = null;
   let revision = -1;
-  let snapshot = { fighters: [], battles: [] };
+  let snapshot = { fighters: [], battles: [], tournaments: [] };
   let generation = 0;
   let reading = null;
   let onChange = () => {};
@@ -16,7 +16,7 @@
     if ((user?.id || null) === (nextUser?.id || null)) return;
     user = nextUser;
     revision = -1;
-    snapshot = { fighters: [], battles: [] };
+    snapshot = { fighters: [], battles: [], tournaments: [] };
     generation++;
     reading = null;
     onChange();
@@ -42,7 +42,7 @@
       if (error) throw explain(error);
       if (generation !== expectedGeneration) throw new Error('Account changed. Please refresh.');
       if (!data.unchanged) {
-        snapshot = Arena.validate({ version: 1, fighters: data.fighters, battles: data.battles });
+        snapshot = Arena.validate({ version: 2, fighters: data.fighters, battles: data.battles, tournaments: data.tournaments || [] });
         revision = data.revision;
       }
       return snapshot;
@@ -59,7 +59,7 @@
     const changes = [];
     callback({
       objectStore(bucket) {
-        if (!['fighters', 'battles'].includes(bucket)) throw new Error('Invalid collection.');
+        if (!['fighters', 'battles', 'tournaments'].includes(bucket)) throw new Error('Invalid collection.');
         return {
           add(data) { changes.push({ bucket, action: 'add', data }); },
           put(data) { changes.push({ bucket, action: 'put', data }); },
@@ -74,7 +74,8 @@
   function applyChanges(current, changes) {
     const maps = {
       fighters: new Map(current.fighters.map(record => [record.id, record])),
-      battles: new Map(current.battles.map(record => [record.id, record]))
+      battles: new Map(current.battles.map(record => [record.id, record])),
+      tournaments: new Map((current.tournaments || []).map(record => [record.id, record]))
     };
     for (const change of changes) {
       const records = maps[change.bucket];
@@ -82,7 +83,7 @@
       else if (change.action === 'delete') records.delete(change.id);
       else records.set(change.data.id, change.data);
     }
-    return { fighters: [...maps.fighters.values()], battles: [...maps.battles.values()] };
+    return { fighters: [...maps.fighters.values()], battles: [...maps.battles.values()], tournaments: [...maps.tournaments.values()] };
   }
 
   async function write(callback) {

@@ -16,6 +16,17 @@ The URL and publishable key in cloud.js identify the Supabase project. SQL setup
 
 Each signed-in account has a private archive. Other registered users cannot access it. Signed-out mode opens the original local archive. Signing out retains that original device archive, which may be older than your cloud records. Export a cloud backup while signed in when needed.
 
+## Modes and hubs
+The entrance hub opens Duels, 2v2, 3v3 or saved knockout tournaments. Regular modes have separate MMR and W/L; each winning or losing teammate receives the selected result's points. Existing battles remain duels.
+
+Random matchups use the browser's cryptographic RNG with rejection sampling and Fisher–Yates sampling, giving every eligible combatant an equal chance without duplicates within a match. Filter the pool by universe or faction. Repeats across different draws are possible.
+
+Tournaments snapshot entrants at 100 MMR, save the pending draw and every result, and eliminate each loser only inside that tournament. Draw two remaining entrants until a champion remains (survivor format, not a fixed bracket). Undo the latest knockout to restore the loser. Changes to the main roster do not rewrite saved tournaments. Tournament saves sync through the same signed-in account.
+
+Universe and faction hubs show ranked members and support adding a combatant with the group prefilled. Assign comma-separated factions when editing a profile. Group lists and member lists are paginated.
+
+JSON version 2 backups include all modes, factions and tournaments; version 1 imports remain supported. Apply the updated SQL setup when upgrading an existing deployment.
+
 ## Use
 - Add combatants individually or import CSV. All start at 100 MMR.
 - Search names and universes, filter, and sort the rankings.
@@ -53,21 +64,22 @@ Existing IndexedDB archives remain available while signed out. The migration but
 
 ## CSV format
 ```csv
-name,verse,image,notes
-Darth Vader,Star Wars,,Original trilogy
-Master Chief,Halo,,Standard equipment
+name,verse,image,notes,factions
+Darth Vader,Star Wars,,Original trilogy,Sith
+Master Chief,Halo,,Standard equipment,UNSC
 ```
 Quote fields containing commas or line breaks. Images must be HTTPS URLs. Name and verse are required (120-character limit each). Notes are limited to 5,000 characters. CSV export prefixes spreadsheet formula-like cells with an apostrophe for safety; use JSON for lossless backups.
 
 ## Files
 - `index.html`, `style.css`: responsive dark interface
 - `app.js`: UI, IndexedDB, backup, import, battle recording
+- `modes.js`: hub, team matches, group browsing and tournaments
 - `core.js`: scoring, validation, CSV parsing
 - `worker.js`: background ranking and search
 - `tests.cjs`: Node tests
-- `.github/workflows/pages.yml`: verification and publishing
+- `.github/workflows/pages.yml`: verification (GitHub Pages handles publishing)
 
-Run checks with Node 22: `node tests.cjs`.
+Run checks with Node 22: `node tests.cjs`, `node modes-tests.cjs`, and `node cloud-tests.cjs`.
 Serve over HTTP/HTTPS; directly opening index.html as a file is not supported because workers and storage require a consistent web origin.
 
 ## Verification limits

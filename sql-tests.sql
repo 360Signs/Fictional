@@ -62,3 +62,35 @@ do $$ begin
   exception when insufficient_privilege then null;
   end;
 end $$;
+
+reset role;
+-- Isolated transaction: all test records and revisions roll back.
+begin;
+do $$
+declare owner uuid; revision_before bigint; count_before integer; cup jsonb; snapshot jsonb;
+begin
+ select owner_id into owner from public.arena_state limit 1;
+ perform set_config('request.jwt.claim.sub',owner::text,true);
+ snapshot:=public.arena_read(); revision_before:=(snapshot->>'revision')::bigint; count_before:=jsonb_array_length(snapshot->'fighters');
+ cup:=jsonb_build_object('id','qa-'||gen_random_uuid(),'name','Validation Cup','createdAt','2026-12-02T12:00:00Z','participants','[{"id":"qa-a","name":"A","verse":"Test"},{"id":"qa-b","name":"B","verse":"Test"}]'::jsonb,'matches','[]'::jsonb,'pending','["qa-a","qa-b"]'::jsonb);
+ perform public.arena_apply(revision_before,gen_random_uuid(),jsonb_build_array(jsonb_build_object('bucket','tournaments','action','add','data',cup)));
+ assert jsonb_array_length(public.arena_read()->'fighters')=count_before;
+ assert exists(select 1 from jsonb_array_elements(public.arena_read()->'tournaments') where value->>'id'=cup->>'id');
+ cup:=jsonb_set(jsonb_set(cup,'{matches}','[{"id":"qa-match","winner":"qa-a","loser":"qa-b","result":"easy","date":"2026-12-02T12:00:00Z","voided":false}]'),'{pending}','[]');
+ perform public.arena_apply(revision_before+1,gen_random_uuid(),jsonb_build_array(jsonb_build_object('bucket','tournaments','action','put','data',cup)));
+ begin
+  perform public.arena_apply(revision_before+2,gen_random_uuid(),jsonb_build_array(jsonb_build_object('bucket','tournaments','action','put','data',jsonb_set(cup,'{pending}','["qa-a","qa-b"]'))));
+  raise exception 'Expected eliminated entrant rejection';
+ exception when raise_exception then
+  if sqlerrm <> 'Eliminated entrant in pending matchup' then raise; end if;
+ end;
+ assert (public.arena_read()->>'revision')::bigint=revision_before+2;
+ perform public.arena_validate_record('battles','{"id":"team","mode":"triples","winners":["a","b","c"],"losers":["d","e","f"],"result":"close","date":"2026-12-02","voided":false}');
+ begin
+  perform public.arena_validate_record('battles','{"id":"team","mode":"doubles","winners":["a","b"],"losers":["b","c"],"result":"close","date":"2026-12-02","voided":false}');
+  raise exception 'Expected duplicate rejection';
+ exception when raise_exception then
+  if sqlerrm <> 'Invalid battle' then raise; end if;
+ end;
+end $$;
+rollback;

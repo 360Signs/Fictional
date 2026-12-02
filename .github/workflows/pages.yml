@@ -32,9 +32,11 @@ jobs:
           node --check worker.js
           node --check app.js
           node --check cloud.js
+          node --check modes.js
       - name: Test rankings and cloud persistence
         run: |
           node tests.cjs
+          node modes-tests.cjs
           node cloud-tests.cjs
       - name: Test database setup, account isolation and transactional saves
         env:
