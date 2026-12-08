@@ -70,7 +70,38 @@ async function chooseFile(accept,action){$('file').accept=accept;$('file').value
 function csvCell(x){let s=String(x??'');if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
 async function exportBackup(){await load();download('multiverse-arena-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({version:2,exportedAt:new Date().toISOString(),fighters,battles,tournaments}),'application/json');try{localStorage.setItem('arena-last-backup',new Date().toISOString());}catch{}backupLabel();toast('Backup download started. Keep this file safe.');}
 function backupLabel(){try{const value=localStorage.getItem('arena-last-backup');if(value)$('backupTime').textContent='Last export: '+new Date(value).toLocaleString();}catch{}}
-async function csvImport(text){const imported=Arena.csv(text);if(imported.length>100000)throw Error('Import at most 100,000 combatants per file.');let added=0,skipped=0;await mutate(async()=>{const known=new Set(fighters.map(f=>(f.name+'\u0000'+f.verse).toLowerCase()));const fresh=imported.filter(f=>{const k=(f.name+'\u0000'+f.verse).toLowerCase();if(known.has(k)){skipped++;return false;}known.add(k);return true;});if(!confirm('Import '+fresh.length+' new combatants? '+skipped+' duplicates will be skipped.'))return;await write(tx=>{for(const f of fresh){f.id=crypto.randomUUID();tx.objectStore('fighters').add(f);}});added=fresh.length;});toast(added+' imported; '+skipped+' duplicates skipped.');}
+async function csvImport(text){
+  const imported=Arena.csv(text);
+  if(imported.length>100000)throw Error('Import at most 100,000 combatants per file.');
+  await mutate(async()=>{
+    const key=f=>(f.name+'\u0000'+f.verse).toLowerCase();
+    const known=new Map(), seen=new Set(), fresh=[], portraits=[];
+    for(const f of fighters){
+      const k=key(f);
+      // An ambiguous existing match must never update an arbitrary fighter.
+      known.set(k,known.has(k)?null:f);
+    }
+    let skipped=0;
+    for(const f of imported){
+      const k=key(f);
+      if(seen.has(k)){skipped++;continue;}
+      seen.add(k);
+      if(!known.has(k)){fresh.push(f);continue;}
+      const existing=known.get(k);
+      if(existing&&!existing.image&&f.image)portraits.push({...existing,image:f.image});
+      else skipped++;
+    }
+    const summary=fresh.length+' new combatants, '+portraits.length+' missing portraits to fill, '+skipped+' rows to skip.';
+    if(!fresh.length&&!portraits.length){toast('No changes. '+summary);return;}
+    if(!confirm(summary+'\n\nExisting portraits and battle history will not change. Apply import?'))return;
+    await write(tx=>{
+      const roster=tx.objectStore('fighters');
+      for(const f of fresh)roster.add({...f,id:crypto.randomUUID()});
+      for(const f of portraits)roster.put(f);
+    });
+    toast(fresh.length+' imported; '+portraits.length+' portraits filled; '+skipped+' rows skipped.');
+  });
+}
 function wire(){
 
 $('add').onclick=$('emptyAdd').onclick=()=>fighterForm();$('record').onclick=()=>ArenaModes.record();$('closeDialog').onclick=close;

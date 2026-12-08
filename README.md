@@ -34,7 +34,7 @@ JSON version 2 backups include all modes, factions and tournaments; version 1 im
 - Record a winner, loser, result and optional notes. Both ratings update.
 - Undo mistaken results in Battle history; the original record remains marked as undone.
 - Export JSON backups from Data & settings. Restore them on another device to transfer your archive.
-- CSV imports skip existing name + universe pairs (case insensitive). Use a distinct name for each character version.
+- CSV imports match name + universe pairs case-insensitively. If exactly one existing match has no image, an incoming HTTPS image can fill that blank portrait. Otherwise existing matches are skipped. The confirmation shows additions, portrait updates and skipped rows. Existing portraits, fighter IDs and battle history are preserved. Use a distinct name for each character version.
 - Paste a direct HTTPS image URL for a portrait. Missing or unavailable images display initials. Remote image hosts can see image requests.
 - Eight optional starter characters are available for an empty archive. These start at 100 with no fabricated battle history and use initial avatars until you add portraits.
 
